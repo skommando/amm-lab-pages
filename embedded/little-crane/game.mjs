@@ -1,4 +1,4 @@
-import {start,advance,guide,loads} from './core.mjs';
+import {start,advance,guide,loads,mechanismMotion} from './core.mjs';
 import {guideAudio} from './voice.mjs';
 
 const $=id=>document.getElementById(id);
@@ -12,7 +12,7 @@ window.AMMLocale.register({
   '转臂 · 移小车':'Rotate · Trolley','升降吊钩':'Lift · Lower','按住跟着提示操作':'Hold to follow the cue',
   '向下放吊钩':'Lower the hook','向上提吊钩':'Lift the hook','向左转大臂':'Swing left','向右转大臂':'Swing right',
   '小车往外走':'Trolley out','小车往回走':'Trolley in','慢慢放下来':'Lower the load','吊钩收回中':'Hook returning',
-  '齿轮带着大臂转':'Gears turn the jib','小车沿着大臂跑':'Trolley on the jib','卷筒收绳，吊钩上升':'Wind in to lift',
+  '齿轮带着大臂转':'Gears turn the jib','钢绳拉着小车跑':'Rope pulls the trolley','卷筒收绳，吊钩上升':'Wind in to lift',
   '卷筒放绳，吊钩下降':'Unwind to lower','休息一下':'Take a break','继续玩':'Play on','重新盖一栋':'Build again',
   '小房子盖好啦！':'Your house is ready!','红砖、钢管、木料，三趟都送到了！':'Bricks, pipes and timber. All three loads delivered!',
   '拖动画面转一转，滚轮拉近看。按住亮起的方向，就能开塔吊。':'Drag to look around. Scroll or pinch to zoom. Hold the highlighted direction to drive the crane.',
@@ -22,7 +22,7 @@ window.AMMLocale.register({
 let view;
 try{
   const {buildView}=await import('./view.mjs');
-  view=buildView(canvas,$('focus'));
+  view=buildView(canvas);
 }catch(error){
   $('loading').textContent='无法显示三维画面，请开启 WebGL 后刷新。';throw error;
 }
@@ -36,7 +36,8 @@ const hints={
   lift:[['↓','向下放吊钩',5],['↑','向上提吊钩',14]],
 };
 const steps=[...document.querySelectorAll('.steps i')],labels=[...document.querySelectorAll('.key')];
-let s=start(),paused=false,held=null,voiceOff=false,mode='lift',motion=-1,prior='',time=0,last=0,idle=0,winAge=0;
+let s=start(),paused=false,held=null,voiceOff=false,prior='',time=0,last=0,idle=0,winAge=0;
+let motion=mechanismMotion(s,s,'lift');
 const taught=new Set();
 function release(){
   keys.clear();held=null;fingers.clear();pads.clear();
@@ -60,11 +61,11 @@ function resume(){
 }
 $('resume').onclick=resume;
 $('again').onclick=()=>{
-  audio.stop();s=start();winAge=0;prior='';mode='lift';motion=-1;taught.clear();view.reset();resume();
+  audio.stop();s=start();winAge=0;prior='';motion=mechanismMotion(s,s,'lift');taught.clear();view.reset();resume();
   hud(input());audio.play(0);
 };
 $('stop').onclick=()=>dialogue(false);
-$('reset').onclick=view.reset;
+$('reset').onclick=()=>{view.reset();canvas.focus({preventScroll:true});};
 $('sound').onclick=()=>{
   voiceOff=audio.toggle();
   const label=voiceOff?'开启语音':'关闭语音';
@@ -153,7 +154,7 @@ function input(){
 }
 function hud(cmd) {
   const g=guide(s),done=s.count===3;
-  const id=[s.count,s.loaded,g.axis,g.sign,mode,motion,s.retracting].join('/');
+  const id=[s.count,s.loaded,g.axis,g.sign,motion.turn,motion.travel,motion.lift,s.retracting].join('/');
   if(prior!==id){
     prior=id;
     $('job').textContent=done?'盖好啦':s.loaded?'送到小屋':['吊起红砖','吊起钢管','吊起木料'][s.count];
@@ -165,7 +166,11 @@ function hud(cmd) {
     $('arrow').textContent=cue[0];
     $('prompt').textContent=s.loaded&&g.axis==='lift'&&g.sign<0?'慢慢放下来':cue[1];
     $('hint').hidden=done;
-    $('action').textContent=mode==='turn'?'齿轮带着大臂转':mode==='travel'?'小车沿着大臂跑':motion>0?'卷筒收绳，吊钩上升':'卷筒放绳，吊钩下降';
+    const arm=$('arm-label'),lift=$('lift-label');
+    arm.classList.toggle('active',!!(motion.turn||motion.travel));
+    lift.classList.toggle('active',!!motion.lift);
+    arm.textContent=motion.turn?'齿轮带着大臂转':motion.travel?'钢绳拉着小车跑':'转臂 · 移小车';
+    lift.textContent=motion.lift>0?'卷筒收绳，吊钩上升':motion.lift<0?'卷筒放绳，吊钩下降':'升降吊钩';
   }
   $('movement').querySelector('.stick').style.transform='translate('+cmd.turn*71+'%,'+cmd.travel*-71+'%)';
   $('hoist').querySelector('.stick').style.transform='translateY('+cmd.lift*-69+'%)';
@@ -179,10 +184,11 @@ function frame(now){
     time+=dt;
     const before={...s};
     advance(s,cmd,dt);
-    const action=before.angle!==s.angle?'turn':before.radius!==s.radius?'travel':before.height!==s.height?'lift':null;
-    if(action){
-      idle=0;mode=action;motion=action==='lift'?Math.sign(s.height-before.height):0;
-      const clip=mode==='turn'?2:mode==='travel'?3:motion>0?4:5;
+    motion=mechanismMotion(before,s,motion.focus);
+    const mode=motion.focus;
+    if(motion[mode]){
+      idle=0;
+      const clip=mode==='turn'?2:mode==='travel'?3:motion.lift>0?4:5;
       if(!taught.has(clip)&&!s.retracting&&audio.play(clip))taught.add(clip);
     }else if((idle+=dt)>6){promptVoice();idle=-7;}
     if(s.count!==before.count||s.loaded!==before.loaded){
@@ -191,8 +197,8 @@ function frame(now){
       else if(s.count<3)audio.play(6+s.count,true);
     }else if(!s.retracting&&guide(s).sign===-1&&guide(s).axis==='lift'&&guide(before).axis!=='lift')audio.play(6);
     if(s.count===3&&sheet.hidden&&(winAge+=dt)>1.55)dialogue(true);
-  }
-  hud(cmd);view.render(s,paused?0:dt,time,mode);
+  }else motion=mechanismMotion(s,s,motion.focus);
+  hud(cmd);view.render(s,paused?0:dt,time,motion);
   $('loading').hidden=true;
 }
 requestAnimationFrame(frame);

@@ -1,7 +1,12 @@
 import {group,box,cyl,beam,oval,panel,shape,shade,batch,paint,grit,sign,rand,pi,cream,iron,steel,red,black,glass,wood,cement,amber,rubber,stripes} from './model.mjs';
+import {dusk,lamp,litWindow} from './dusk.mjs';
 const T=THREE;
 function facade(base,window,trim,ac) {
-  return paint(256,512,(c,w,h)=>{
+  const lights = document.createElement('canvas');
+  lights.width=256;lights.height=512;
+  const windows=lights.getContext('2d');
+  windows.fillStyle='#000';windows.fillRect(0,0,256,512);
+  const material=paint(256,512,(c,w,h)=>{
     c.fillStyle=base;c.fillRect(0,0,w,h);
     for(let j=0;j<16;j++)for(let i=0;i<6;i++){
       const x=i*42+5,y=j*32;
@@ -9,17 +14,26 @@ function facade(base,window,trim,ac) {
       c.fillStyle=window;c.fillRect(x+3,y+7,32,21);
       c.fillStyle=rand()>.7?'#fffdf860':'#40576645';c.fillRect(x+4,y+8,30,19);
       c.fillStyle=base;c.fillRect(x+18,y+7,2,21);
+      if (rand()<.26) {
+        windows.fillStyle=rand()>.5?'#ffca7b':'#feb377';
+        windows.fillRect(x+4,y+8,13,17);windows.fillRect(x+20,y+8,13,17);
+      }
       if(ac&&rand()<.27){c.fillStyle='#e6e2d9';c.fillRect(x+19,y+23,15,9);}
     }
     grit(c,w,h,9);
   });
+  material.emissive.set(0xffebc7);
+  material.emissiveMap=new T.CanvasTexture(lights);
+  material.emissiveMap.colorSpace=T.SRGBColorSpace;
+  return material;
 }
 function skyline(scene) {
   const city=group(scene);
   const faces=[facade('#e7dac6','#6892ae','#cab8a3',true),facade('#c4d0d1','#537999','#9fb4bf',true),
     facade('#91adbd','#4b7e9e','#89979e'),facade('#f9efe0','#537e98','#cececc',true)];
   for(let i=0;i<76;i++){
-    const x=-152+rand()*274,z=-87-rand()*64,h=4+rand()**2*20,w=4+rand()*8;
+    const x=-152+rand()*274,z=-87-rand()*64,w=4+rand()*8;
+    const h=4+rand()**2*(Math.abs(x+73)<14?11:20);
     box(city,faces[i%4],x,h*.5,z,w,h,w*.83);
     box(city,cement,x,h,z,w*1.03,.53,w*.86);
     box(city,iron,x,h+.64,z,w*.54,1.26,w*.33);
@@ -38,20 +52,11 @@ function skyline(scene) {
       attr.setY(i,Math.max(0,(1-Math.abs(z)/75)*(13+j*4+3*Math.sin(.07*x+j)+3*Math.sin(.13*x+j)+rand()*3)));
     }
     geo.computeVertexNormals();
-    shape(city,geo,[0x77978c,0x7698a2,0x92acb2][j],0,-1,-161-j*44);
+    shape(city,geo,[0x856f8d,0x93799a,0xae8597][j],0,-1,-161-j*44);
   }
   batch(city,false);
 }
 function river(scene) {
-  const water=paint(1024,512,(c,w,h)=>{
-    c.fillStyle='#168698';c.fillRect(0,0,w,h);
-    for(let i=0;i<12000;i++){
-      c.fillStyle=['#effbf94a','#29809272','#c5e6e631','#26667840'][i%4];
-      c.fillRect(rand()*w,rand()*h,1+rand()*21,.4+rand()*1.9);
-    }
-  },{roughness:.28,metalness:.06});
-  water.map.repeat.set(5,2);
-  box(scene,water,0,-1.36,-49,360,.14,67);
   box(scene,0x729b52,0,-.5,-109,380,.6,60);
   const bridge=group(scene,0,0,-49);
   bridge.rotation.y=-.17;
@@ -65,6 +70,14 @@ function river(scene) {
     }
   }
   for(const x of [-81,-65,-49,-33,15,31,47,63,79])box(bridge,cement,x,1,0,1.47,6.5,3.23);
+  const bulb=new T.MeshBasicMaterial({color:0xffedaf,fog:false});
+  for(let i=-22;i<=22;i++){
+    const x=i*3.6;
+    cyl(bridge,steel,x,5.97,1.74,.043,1.23);
+    oval(bridge,bulb,x,6.62,1.74,.12,.095,.12);
+    lamp(bridge,x,6.63,1.8,1.15);
+  }
+  for(const x of [-33,15])oval(bridge,bulb,x,22,0,.16,.13,.16);
   batch(bridge,false);
   const boat=group(scene,0,-1.18,-34);
   box(boat,steel,0,.36,0,9.8,.86,2.83);
@@ -73,34 +86,9 @@ function river(scene) {
   box(boat,cream,3.29,1.81,0,2.12,2.04,2.56);
   box(boat,glass,3.29,2.42,0,2.18,.53,2.64);
   cyl(boat,steel,3.29,3.49,0,.07,1.3);
-  return time=>{water.map.offset.x=time*.002;boat.position.x=46-(time*.94+23)%98;};
-}
-function clouds(scene){
-  const sky=new T.Mesh(new T.SphereGeometry(345,32,24),new T.ShaderMaterial({
-    side:T.BackSide,depthWrite:false,
-    vertexShader:'varying vec3 d; void main(){d=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-    fragmentShader:`varying vec3 d;void main(){
-      vec3 dir=normalize(d);
-      float h=smoothstep(-.06,.26,dir.y);
-      vec3 color=mix(vec3(.92,.978,1.),vec3(.225,.635,.914),sqrt(h));
-      gl_FragColor=vec4(color,1.);
-    }`,
-  }));
-  scene.add(sky);
-  const cloud=paint(512,192,(c,w,h)=>{
-    for(let i=0;i<100;i++){
-      const x=55+rand()*400,y=88+rand()*56-36*Math.sin(pi*x/512),r=10+rand()*40;
-      const fill=c.createRadialGradient(x,y,0,x,y,r);
-      fill.addColorStop(0,'#fffdf6d8');fill.addColorStop(.72,'#ffffff8e');fill.addColorStop(1,'#fff0');
-      c.fillStyle=fill;c.fillRect(x-r,y-r,2*r,2*r);
-    }
-  });
-  const m=new T.SpriteMaterial({map:cloud.map,transparent:true,depthWrite:false,fog:false,opacity:.8});
-  for(let i=0;i<21;i++){
-    const a=i*2.4,part=new T.Sprite(m);scene.add(part);
-    part.position.set(Math.cos(a)*198,22+rand()*43,Math.sin(a)*198);
-    part.scale.set(50+rand()*68,13+rand()*20,1);
-  }
+  box(boat,bulb,3.29,2.51,0,2.19,.29,2.66);
+  lamp(boat,3.29,4.17,0,1.1);
+  return time=>{boat.position.x=46-(time*.94+23)%98;};
 }
 function foliage(scene) {
   const park=group(scene);
@@ -127,7 +115,7 @@ function foliage(scene) {
         }
       }
     });
-    return new T.MeshBasicMaterial({map:texture.map,alphaTest:.46,side:T.DoubleSide});
+    return new T.MeshBasicMaterial({map:texture.map,color:0xe0b8bb,alphaTest:.46,side:T.DoubleSide});
   });
   function tree(x,z,h) {
     const bark=0x65432c;
@@ -227,9 +215,18 @@ function equipment(scene) {
     box(hut,0x186d87,0,2.41+i*2.46,0,8.13,.17,3.21);
     for(const x of [-2.77,0,2.77]){
       box(hut,steel,x,1.29+i*2.46,1.53,1.51,1.21,.09);
-      box(hut,glass,x,1.3+i*2.46,1.6,1.34,1.02,.06);
+      const lit=i===1 ? x!==0 : x===0;
+      box(hut,lit?litWindow:glass,x,1.3+i*2.46,1.6,1.34,1.02,.06);
+      if(lit)lamp(hut,x,1.38+i*2.46,1.67,2.03);
       box(hut,cream,x,1.3+i*2.46,1.654,.045,1.08,.054);
     }
+  }
+  for(const [x,z] of [[-15.6,-7],[14.7,-5.9]]){
+    cyl(yard,steel,x,2.44,z,.059,4.88);
+    box(yard,black,x,4.86,z,.97,.4,.21);
+    box(yard,litWindow,x,4.86,z+.119,.82,.29,.028);
+    lamp(yard,x,4.86,z+.162,2.33);
+    for(const s of [-1,1])beam(yard,steel,[x,.54,z],[x+s*.5,0,z],.04);
   }
   for(let i=0;i<7;i++){
     const h=1.68+rand()*.69;
@@ -344,12 +341,17 @@ function vehicle(scene,x,z,kind,yaw) {
   return batch(p);
 }
 export function landscape(scene){
-  scene.fog=new T.FogExp2(0xbddcf1,.0079);
-  clouds(scene);skyline(scene);ground(scene);foliage(scene);equipment(scene);
+  scene.fog=new T.Fog(0xd8b1bb,33,207);
+  const light=dusk(scene);
+  skyline(scene);ground(scene);foliage(scene);equipment(scene);
   const ships=river(scene);
   vehicle(scene,-11.74,-3.9,'digger',-.29);
   vehicle(scene,4.72,-10.66,'mixer',.26);
   vehicle(scene,-12.3,9.5,'dump',.28);
   const truck=vehicle(scene,5,-18.52,'dump',0);
-  return time=>{ships(time);truck.position.x=((time*2.3+8)%64)-32;};
+  return (time,camera)=>{
+    light(time,camera);
+    ships(time);
+    truck.position.x=((time*2.3+8)%64)-32;
+  };
 }

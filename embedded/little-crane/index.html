@@ -15,7 +15,6 @@
     <symbol id="muted" viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3z" fill="currentColor"/><path d="m16 9 6 6m0-6-6 6"/></symbol>
     <symbol id="camera" viewBox="0 0 24 24"><path d="M2 8q0-2 2-2h3l2-3h6l2 3h3q2 0 2 2v10q0 2-2 2H4q-2 0-2-2z"/><circle cx="12" cy="13" r="4"/></symbol>
     <symbol id="pause" viewBox="0 0 24 24"><path d="M8 5v14M16 5v14" stroke-width="5"/></symbol>
-    <symbol id="zoom" viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6M7 10h6m-3-3v6"/></symbol>
     <symbol id="play" viewBox="0 0 24 24"><path d="m7 4 12 8-12 8z" fill="currentColor"/></symbol>
     <symbol id="brick" viewBox="0 0 64 54">
       <path fill="#b04321" d="M4 15 38 4l22 11v26L26 52 4 40z"/>
@@ -44,10 +43,6 @@
       <button id="reset" title="回到全景" aria-label="回到全景"><svg><use href="#camera"/></svg></button>
       <button id="stop" title="暂停" aria-label="暂停"><svg><use href="#pause"/></svg></button>
     </div>
-    <div class="lens">
-      <div id="focus"></div>
-      <div class="caption"><svg><use href="#zoom"/></svg><span id="action">卷筒放绳，吊钩下降</span></div>
-    </div>
     <div class="console">
       <div class="control left">
         <div class="pad" id="movement" role="group" aria-label="左右转大臂，前后移小车">
@@ -55,14 +50,14 @@
           <span class="key west" data-axis="turn" data-sign="-1">A</span><span class="key east" data-axis="turn" data-sign="1">D</span>
           <div class="stick"></div>
         </div>
-        <div class="legend">转臂 · 移小车</div>
+        <div class="legend" id="arm-label">转臂 · 移小车</div>
       </div>
       <div class="control right">
         <div class="pad" id="hoist" role="group" aria-label="向上提，向下放">
           <span class="key up" data-axis="lift" data-sign="1">↑</span><span class="key down" data-axis="lift" data-sign="-1">↓</span>
           <div class="stick"></div>
         </div>
-        <div class="legend">升降吊钩</div>
+        <div class="legend" id="lift-label">升降吊钩</div>
       </div>
       <button id="hint" aria-label="按住跟着提示操作"><b id="arrow">↓</b><span id="prompt">向下放吊钩</span></button>
     </div>

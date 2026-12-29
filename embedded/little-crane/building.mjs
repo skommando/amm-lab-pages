@@ -1,5 +1,6 @@
-import {group,box,oval,cyl,ring,panel,beam,shape,paint,grit,batch,shade,iron,wood,cement,steel,cream,black,pi,rand} from './model.mjs';
+import {group,box,oval,cyl,ring,panel,beam,shape,paint,grit,batch,shade,amber,iron,wood,cement,steel,cream,black,pi,rand} from './model.mjs';
 import {position,loads,house,target} from './core.mjs';
+import {litWindow,lamp} from './dusk.mjs';
 
 const wall=paint(512,320,(c,w,h)=>{
   for(let j=0;j<12;j++)for(let i=-1;i<8;i++){
@@ -32,15 +33,19 @@ function bundle(scene,load) {
       }
     }
   }
+  // 两根兜底吊带越过护角后才向内收拢，吊耳位于吊钩两片钩板之间。
+  const eye=load.height-.166;
   for(const a of [-1,1]){
-    const top=load.kind==='pipe'?1.22:1.31;
-    box(p,steel,a*.82,top,0,.084,.042,1.49);
+    const x=a*1.09;
+    box(p,steel,x,.139,0,.122,.052,1.75);
+    box(p,iron,x,1.395,0,.123,.083,1.75);
     for(const b of [-1,1]){
-      box(p,steel,a*.82,.8,b*.74,.084,top-.24,.032);
-      beam(p,black,[a*1.12,.3,b*.83],[0,2.43,0],.028);
+      box(p,steel,x,.77,b*.853,.114,1.283,.049);
+      cyl(p,amber,x,1.414,b*.847,.079,.171,'x');
+      beam(p,black,[x,1.445,b*.847],[a*.078,eye-.115,b*.016],.027);
     }
   }
-  ring(p,steel,0,2.43,0,.12,.032);
+  ring(p,steel,0,eye,0,.139,.032);
   return batch(p);
 }
 
@@ -84,7 +89,8 @@ function cottage(scene) {
 }
 function windowPane(w){
   box(w,cream,0,0,0,1.21,1.24,.09);
-  box(w,0x276280,0,0,.056,1.01,1.04,.055);
+  box(w,litWindow,0,0,.056,1.01,1.04,.055);
+  lamp(w,0,.14,.13,1.74);
   box(w,cream,0,0,.097,.062,1.08,.04);
   box(w,cream,0,.1,.1,1.06,.05,.04);
   box(w,cream,0,-.62,.08,1.31,.1,.3);
@@ -113,10 +119,7 @@ export function buildWork(scene) {
     const t=target(s),here=position(s),site=position(house);
     if(s.count!==last) {age=0;last=s.count;}
     age+=dt;
-    levels.forEach((part,i)=>{
-      part.visible=i<s.count;
-      part.position.y=i===last-1?-2*Math.pow(Math.max(0,1-age*1.8),3):0;
-    });
+    levels.forEach((part,i)=>{part.visible=i<s.count;});
     cargos.forEach((p,i)=>{
       p.visible=i>=s.count;
       const carried=i===s.count&&s.loaded,pt=carried?here:position(loads[i]);
