@@ -1,4 +1,4 @@
-import {group,box,cyl,ring,beam,shape,v,batch,pi,paint,mat,steel,iron,cream,stripes} from './model.mjs';
+import {group,box,cyl,ring,beam,shape,v,batch,pi,mat,steel,iron,cream,stripes} from './model.mjs';
 import {gearing} from './core.mjs';
 import {gearOutline} from './rigging.mjs';
 
@@ -6,12 +6,26 @@ const T=THREE;
 const lit=(color,intensity)=>new T.MeshStandardMaterial({
   color,emissive:color,emissiveIntensity:intensity,roughness:.36,metalness:.12,
 });
-const motor=lit(0x02bdce,.25);
-const output=lit(0xf18a08,.24);
+const motor=lit(0x02cedf,.66);
+const output=lit(0xffa208,.57);
 const metal=lit(0x344763,.22);
 const ivory=new T.MeshBasicMaterial({color:0xfff9ce});
 const aqua=new T.MeshBasicMaterial({color:0x68fff6});
 const amber=new T.MeshBasicMaterial({color:0xffc63d});
+
+// 平视时主要看到齿侧。使用原有顶点的颜色区分齿根和齿顶，让齿槽也随轮转动。
+function shadeTeeth(geometry,radius,count){
+  const {position,normal}=geometry.attributes;
+  const pitch=2*pi*radius/count;
+  const colors=new T.BufferAttribute(new Float32Array(position.count*3),3);
+  for(let i=0;i<position.count;i++){
+    const r=Math.hypot(position.getX(i),position.getY(i));
+    const crest=T.MathUtils.smoothstep(r,radius-.19*pitch,radius+.13*pitch);
+    const light=Math.abs(normal.getZ(i))>.9 ? 1 : .065+.935*crest;
+    colors.setXYZ(i,light,light,light);
+  }
+  geometry.setAttribute('color',colors);
+}
 
 // 两轮都从 +Z 的齿槽起算，齿顶和齿根位于节圆两侧。实际齿轮与臂架共用同一坐标系。
 function wheel(parent,radius,count,color,depth) {
@@ -25,6 +39,7 @@ function wheel(parent,radius,count,color,depth) {
   const gear=shape(wheel,new T.ExtrudeGeometry(profile,{
     depth,bevelEnabled:false,curveSegments:32,
   }),color,0,-depth/2,0);
+  shadeTeeth(gear.geometry,radius,count);
   gear.rotation.x=-pi/2;
   const large=count===gearing.ringTeeth;
   const spokes=large?6:4;
@@ -109,37 +124,25 @@ export function mountTransmission({
   const tip=cyl(swingArrow,ivory,-arcRadius*Math.cos(arcAngle),0,
     arcRadius*Math.sin(arcAngle),.108,.205,'y',16,0);
   tip.quaternion.setFromUnitVectors(v(0,1,0),v(Math.sin(arcAngle),0,Math.cos(arcAngle)));
-  function mark(train,object,color,layer=1){
+  function mark(train,object,color){
     object.traverse(mesh=>{
       if(!mesh.isMesh)return;
       const base=mesh.material;
       let bright=color;
-      if(base===mat(cream)||base===ivory)bright=ivory;
+      if(mesh.geometry.type==='ExtrudeGeometry'){
+        bright=color.clone();
+        bright.vertexColors=true;
+        bright.emissiveIntensity=.19;
+      }
+      else if(base===mat(cream)||base===ivory)bright=ivory;
       else if(base===mat(steel)||base===mat(0xe34b29))bright=metal;
       else if(base===stripes)bright=base;
-      train.parts.push({mesh,base,bright,layer});
+      train.parts.push({mesh,base,bright});
     });
   }
-  function glow(parent,x,y,z,diameter,color){
-    const sprite=new T.Sprite(new T.SpriteMaterial({
-      map:glowTexture,color,transparent:true,opacity:.28,depthWrite:false,
-      blending:T.AdditiveBlending,
-    }));
-    sprite.position.set(x,y,z);
-    sprite.scale.setScalar(diameter);
-    parent.add(sprite);
-  }
-  const glowTexture=paint(64,64,(ctx,w,h)=>{
-    const light=ctx.createRadialGradient(32,32,0,32,32,32);
-    light.addColorStop(0,'#ffffffd0');
-    light.addColorStop(.48,'#ffffff71');
-    light.addColorStop(1,'#ffffff00');
-    ctx.fillStyle=light;
-    ctx.fillRect(0,0,w,h);
-  }).map;
 
-  mark(turn,hub,output,2);
-  mark(turn,motorBase,motor,2);
+  mark(turn,hub,output);
+  mark(turn,motorBase,motor);
   const shaft=turn.guides;
   cyl(shaft,amber,0,13.68,0,.105,1.06,'y',28);
   // 轮毂上的白色辐条、出力轴、臂架下弦均固定在转台上，随转台同角度转动。
@@ -147,7 +150,6 @@ export function mountTransmission({
     beam(shaft,amber,[0,13.65,0],[2.05,14.1,side*.53],.063);
     beam(shaft,amber,[2.05,14.1,side*.53],[14.23,14.1,side*.53],.043);
   }
-  glow(shaft,0,13.11,0,5.1,0xffd045);
 
   mark(travel,tug,motor);
   mark(travel,tipWheel,motor);
@@ -160,21 +162,18 @@ export function mountTransmission({
     markers.push({bead,side,i});
   }
   const carriageSignal=group(travel.guides);
-  glow(carriageSignal,0,13.96,0,3.4,0xffd045);
   box(carriageSignal,amber,0,13.46,-.29,.14,.145,.19);
   const carArrow=group(carriageSignal,0,15.74,0);
   beam(carArrow,ivory,[-.65,0,0],[.38,0,0],.056);
   cyl(carArrow,ivory,.53,0,0,.19,.39,'x',16,0);
 
-  mark(lift,hoistMotor,motor,3);
-  mark(lift,spool,output,3);
+  mark(lift,hoistMotor,motor);
+  mark(lift,spool,output);
   mark(lift,lead,output);
   mark(lift,fixed,output);
   mark(lift,hook,output);
   for(const line of [...cables,...ropes])mark(lift,line,ivory);
-  glow(lift.guides,-3.16,14.85,0,3.3,0xffcc52);
   const signal=group(lift.guides);
-  glow(signal,0,.78,0,2.25,0xffcc52);
   const hookArrow=group(signal,.87,.8,0);
   cyl(hookArrow,ivory,0,-.08,0,.044,.65);
   cyl(hookArrow,ivory,0,.39,0,.166,.31,'y',16,0);
@@ -190,9 +189,9 @@ export function mountTransmission({
   function switchTrain(train,on){
     if(train.on===on)return;
     train.on=train.guides.visible=on;
-    for(const {mesh,base,bright,layer} of train.parts){
+    for(const {mesh,base,bright} of train.parts){
       mesh.material=on?bright:base;
-      mesh.layers.set(on?layer:0);
+      mesh.layers.set(on?1:0);
     }
   }
   return (s,motion)=>{

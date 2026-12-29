@@ -221,11 +221,6 @@ export function buildCrane(scene) {
     carriage,runningWheels,lead,fixed,cables:[...guides,upper,lower,inLine,outLine],
   });
   return {
-    positionOf(axis,point){
-      if(axis==='lift')point.set(-3.16,15.195,0).applyMatrix4(top.matrixWorld);
-      else if(axis==='turn')point.setFromMatrixPosition(turntable.hub.matrixWorld);
-      else point.set(0,13.96,0).applyMatrix4(carriage.matrixWorld);
-    },
     update(s,motion){
       const spin=rotation(s);
       top.rotation.y=spin.slew;
